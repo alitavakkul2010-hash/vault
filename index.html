@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<title>گنجینهٔ استودیو</title>
+<meta name="claude:search" content="A black and gold Persian file vault for YouTube projects. Upload, download and share files kept on this device, organized into project folders.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#000000">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#15120b;--gold:#e3bd62;--deep:#9c7428;--ink:#f6efdd;--mute:#a99f87;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl}
+main{max-width:520px;margin:auto;padding:20px 16px 60px}
+h1{margin:0;font-size:2rem;font-weight:800;color:var(--gold)}
+h2{font-size:1rem;color:var(--mute);margin:26px 0 8px}
+p{color:var(--mute);line-height:1.9;margin:6px 0}
+button,.up{font:inherit;cursor:pointer;border:1px solid var(--deep);background:none;color:var(--gold);border-radius:10px;padding:8px 14px}
+.folder{display:flex;justify-content:space-between;width:100%;margin-bottom:8px;padding:18px;background:var(--card);border:0;border-right:4px solid var(--gold);color:var(--ink);font-weight:600;text-align:right}
+.folder small{color:var(--mute);font-weight:400}
+.up{display:block;text-align:center;background:linear-gradient(120deg,#f1d58c,var(--deep));color:#000;font-weight:800;padding:16px;margin:16px 0}
+input[type=text]{font:inherit;font-weight:800;font-size:1.4rem;width:100%;background:none;color:var(--gold);border:0;border-bottom:1px solid var(--deep);margin-top:14px;padding:4px 0}
+.file{padding:14px 0;border-bottom:1px solid #2b2414}
+.file b{display:block;overflow-wrap:anywhere;font-weight:600}
+.file small{color:var(--mute)}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#msg{position:fixed;bottom:0;left:0;right:0;background:var(--gold);color:#000;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));text-align:center}
+#msg:empty{display:none}
+</style>
+<main id="app"></main>
+<div id="msg" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const app=document.getElementById('app');
+let names={town:'تاون',jalal:'جلال',babak:'بابک',h1:'پروژهٔ انسانی ۱',h2:'پروژهٔ انسانی ۲'};
+try{Object.assign(names,JSON.parse(localStorage.getItem('names')||'{}'))}catch(e){}
+const AI=['town','jalal','babak'];
+let db,files=[],view='home',timer;
+function say(t){const m=document.getElementById('msg');m.textContent=t;clearTimeout(timer);timer=setTimeout(()=>m.textContent='',5000)}
+function el(tag,text,cls,click){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
+function tx(mode,fn){return new Promise((ok,no)=>{const t=db.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
+async function load(){files=await tx('readonly',s=>s.getAll());render()}
+const size=n=>n<1048576?Math.ceil(n/1024)+' کیلوبایت':(n/1048576).toFixed(1)+' مگابایت';
+const count=ids=>files.filter(f=>ids.includes(f.p)).length+' فایل';
+const go=v=>{view=v;render();scrollTo(0,0)};
+function folder(title,ids,to){const b=el('button','','folder',()=>go(to));b.append(el('span',title),el('small',count(ids)));app.append(b)}
+async function save(name,blob){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  say('دانلود شروع شد');
+}
+async function share(f){
+  const file=new File([f.blob],f.name,{type:f.type});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]}))return await navigator.share({files:[file]});
+  }catch(e){if(e.name==='AbortError')return}
+  say('اشتراک مستقیم اینجا ممکن نیست؛ دانلود کن و از پوشهٔ دانلودها بفرست.');
+}
+async function zipAll(ids,title){
+  const z=new JSZip(),used={};
+  files.filter(f=>ids.includes(f.p)).forEach(f=>{const path=names[f.p]+'/'+f.name;const n=used[path]=(used[path]||0)+1;z.file(n>1?names[f.p]+'/'+n+'-'+f.name:path,f.blob)});
+  if(!Object.keys(used).length)return say('هنوز فایلی نیست');
+  save(title+'.zip',await z.generateAsync({type:'blob'}));
+}
+async function add(list){
+  try{
+    for(const x of list)await tx('readwrite',s=>s.add({p:view,name:x.name,type:x.type,size:x.size,blob:x,at:Date.now()}));
+    say('فایل ذخیره شد');
+  }catch(e){say('ذخیره نشد؛ احتمالاً حافظهٔ گوشی پر است.')}
+  load();
+}
+function render(){
+  app.textContent='';
+  if(view!=='home')app.append(el('button','بازگشت','',()=>go(AI.includes(view)?'ai':'home')));
+  if(view==='home'){
+    app.append(el('h1','گنجینهٔ استودیو'),el('p','فایل‌ها فقط در همین مرورگر ذخیره می‌شوند. از فایل‌های مهم نسخهٔ پشتیبان بگیر.'),el('h2','پروژه‌ها'));
+    folder('هوش مصنوعی',AI,'ai');
+    ['h1','h2'].forEach(k=>folder(names[k],[k],k));
+    app.append(el('button','دانلود پشتیبان همهٔ فایل‌ها','up',()=>zipAll(Object.keys(names),'backup')));
+  }else if(view==='ai'){
+    app.append(el('h1','هوش مصنوعی'),el('h2','زیرپوشه‌ها'));
+    AI.forEach(k=>folder(names[k],[k],k));
+    app.append(el('button','دانلود هر سه پروژه','up',()=>zipAll(AI,'ai-projects')));
+  }else{
+    const k=view,title=el('input');title.type='text';title.value=names[k];title.setAttribute('aria-label','نام پروژه');
+    title.onchange=()=>{names[k]=title.value.trim()||names[k];title.value=names[k];try{localStorage.setItem('names',JSON.stringify(names))}catch(e){}};
+    const up=el('label','آپلود فایل','up'),inp=el('input');inp.type='file';inp.multiple=true;inp.hidden=true;inp.onchange=()=>add([...inp.files]);up.append(inp);
+    app.append(title,up,el('button','دانلود همهٔ این پوشه','',()=>zipAll([k],names[k])));
+    const mine=files.filter(f=>f.p===k).sort((a,b)=>b.at-a.at);
+    if(!mine.length)app.append(el('p','این پوشه خالی است. اولین فایل را آپلود کن.'));
+    mine.forEach(f=>{
+      const box=el('div','','file'),row=el('div','','row');let armed=false;
+      const del=el('button','حذف','',async()=>{if(!armed){armed=true;del.textContent='مطمئنی؟ دوباره بزن';return}await tx('readwrite',s=>s.delete(f.id));load()});
+      row.append(el('button','دانلود','',()=>save(f.name,f.blob)),el('button','اشتراک','',()=>share(f)),del);
+      box.append(el('b',f.name),el('small',size(f.size)+'، '+new Date(f.at).toLocaleDateString('fa-IR')),row);app.append(box);
+    });
+  }
+}
+const open=indexedDB.open('vault',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('f',{keyPath:'id',autoIncrement:true});
+open.onsuccess=()=>{db=open.result;load();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})};
+open.onerror=()=>{app.textContent='حافظهٔ مرورگر در دسترس نیست. صفحه را خارج از حالت ناشناس باز کن.'};
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</html>
