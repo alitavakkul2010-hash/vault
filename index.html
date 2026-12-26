@@ -33,7 +33,7 @@ input[type=text]{font:inherit;font-weight:800;font-size:1.4rem;width:100%;backgr
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const app=document.getElementById('app');
-let names={town:'تاون',jalal:'جلال',babak:'بابک',h1:'پروژهٔ انسانی ۱',h2:'پروژهٔ انسانی ۲'};
+let names={town:'تاون',jalal:'جلال',babak:'بابک',h1:'پروژهٔ انسانی ۱',h2:'پروژهٔ انسانی ۲',f4:'پوشهٔ ۴',f5:'پوشهٔ ۵',f6:'پوشهٔ ۶'};
 try{Object.assign(names,JSON.parse(localStorage.getItem('names')||'{}'))}catch(e){}
 const AI=['town','jalal','babak'];
 let db,files=[],view='home',timer;
@@ -76,7 +76,7 @@ function render(){
   if(view==='home'){
     app.append(el('h1','گنجینهٔ استودیو'),el('p','فایل‌ها فقط در همین مرورگر ذخیره می‌شوند. از فایل‌های مهم نسخهٔ پشتیبان بگیر.'),el('h2','پروژه‌ها'));
     folder('هوش مصنوعی',AI,'ai');
-    ['h1','h2'].forEach(k=>folder(names[k],[k],k));
+    ['h1','h2','f4','f5','f6'].forEach(k=>folder(names[k],[k],k));
     app.append(el('button','دانلود پشتیبان همهٔ فایل‌ها','up',()=>zipAll(Object.keys(names),'backup')));
   }else if(view==='ai'){
     app.append(el('h1','هوش مصنوعی'),el('h2','زیرپوشه‌ها'));
